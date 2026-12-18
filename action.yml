@@ -1,5 +1,5 @@
 name: 'catchup: what changes mean for everyone else'
-description: 'Comments on pull requests with the setup steps teammates will need after merging, and writes a weekly digest of what shipped, who worked where and what to run.'
+description: 'Comments on pull requests with the setup steps teammates need after merging, and posts weekly team digests.'
 author: 'Abhishek Soundalgekar'
 branding:
   icon: 'git-pull-request'
