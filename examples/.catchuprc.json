@@ -1,0 +1,21 @@
+{
+  "rules": [
+    {
+      "name": "Regenerate the icon font",
+      "files": ["assets/icons/**/*.svg"],
+      "run": "npm run icons"
+    },
+    {
+      "name": "Translations changed",
+      "files": ["locales/**"],
+      "message": "Restart the dev server to pick up new strings."
+    },
+    {
+      "name": "Seed data changed",
+      "files": ["db/seeds/**"],
+      "run": "bin/rails db:seed:replant",
+      "manual": true
+    }
+  ],
+  "ignore": ["docs/**", "**/*.snap"]
+}

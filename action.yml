@@ -1,0 +1,87 @@
+name: 'catchup: what this pull request means for everyone else'
+description: 'Comments on pull requests with the setup steps teammates will need after merging: new dependencies, env vars, migrations, runtime versions and more.'
+author: 'Abhishek Soundalgekar'
+branding:
+  icon: 'git-pull-request'
+  color: 'purple'
+
+inputs:
+  base:
+    description: 'Base revision. Defaults to the pull request base.'
+    required: false
+    default: ${{ github.event.pull_request.base.sha }}
+  head:
+    description: 'Head revision. Defaults to the pull request head.'
+    required: false
+    default: ${{ github.event.pull_request.head.sha }}
+  comment:
+    description: 'Post (and keep updating) a single comment on the pull request.'
+    required: false
+    default: 'true'
+  only-when-actionable:
+    description: 'Skip the comment (and remove an old one) when nothing needs doing.'
+    required: false
+    default: 'true'
+  github-token:
+    description: 'Token used to write the comment.'
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  steps:
+    description: 'How many findings need action or attention.'
+    value: ${{ steps.report.outputs.steps }}
+  report:
+    description: 'Path to the markdown report.'
+    value: ${{ steps.report.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - id: report
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        HEAD: ${{ inputs.head }}
+      run: |
+        set -euo pipefail
+        if [ -z "$BASE" ] || [ -z "$HEAD" ]; then
+          echo "::error::catchup needs 'base' and 'head' (they default to the pull request's)."
+          exit 1
+        fi
+        if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          echo "::error::Base commit $BASE is not available. Use actions/checkout with 'fetch-depth: 0'."
+          exit 1
+        fi
+        md="$RUNNER_TEMP/catchup.md"
+        json="$RUNNER_TEMP/catchup.json"
+        node "$GITHUB_ACTION_PATH/bin/catchup.js" "$BASE...$HEAD" --markdown --no-save --no-color > "$md"
+        node "$GITHUB_ACTION_PATH/bin/catchup.js" "$BASE...$HEAD" --json --no-save --no-color > "$json"
+        cat "$md" >> "$GITHUB_STEP_SUMMARY"
+        count=$(node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));console.log(r.findings.filter(f=>f.level!=='info').length)" "$json")
+        echo "steps=$count" >> "$GITHUB_OUTPUT"
+        echo "report=$md" >> "$GITHUB_OUTPUT"
+
+    - if: ${{ inputs.comment == 'true' && github.event.pull_request.number }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+        STEPS: ${{ steps.report.outputs.steps }}
+        ONLY: ${{ inputs.only-when-actionable }}
+        MD: ${{ steps.report.outputs.report }}
+      run: |
+        set -euo pipefail
+        existing=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | contains("<!-- catchup-report -->"))][0].id // empty' || true)
+        if [ "$STEPS" = "0" ] && [ "$ONLY" = "true" ]; then
+          if [ -n "$existing" ]; then gh api -X DELETE "repos/$REPO/issues/comments/$existing" >/dev/null; fi
+          echo "Nothing for teammates to do. No comment posted."
+          exit 0
+        fi
+        if [ -n "$existing" ]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@"$MD" >/dev/null || echo "::warning::Could not write the comment (pull requests from forks get a read-only token). The report is in the job summary."
+        else
+          gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@"$MD" >/dev/null || echo "::warning::Could not write the comment (pull requests from forks get a read-only token). The report is in the job summary."
+        fi
+        

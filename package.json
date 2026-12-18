@@ -1,0 +1,45 @@
+{
+  "name": "catchup-git",
+  "version": "1.0.0",
+  "description": "What changed while you were away, and what you need to run. A zero-config briefing after every git pull: new dependencies, env vars, migrations, runtime versions, containers and more.",
+  "type": "module",
+  "bin": {
+    "catchup": "bin/catchup.js",
+    "git-catchup": "bin/catchup.js",
+    "catchup-git": "bin/catchup.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "action.yml"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node bin/catchup.js demo",
+    "demo:svg": "node scripts/demo-svg.js"
+  },
+  "keywords": [
+    "git",
+    "git-pull",
+    "git-hooks",
+    "developer-experience",
+    "dx",
+    "onboarding",
+    "dependencies",
+    "migrations",
+    "dotenv",
+    "monorepo",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ABHISHEKSOUNDALGEKAR/MadeForYou.git"
+  },
+  "bugs": "https://github.com/ABHISHEKSOUNDALGEKAR/MadeForYou/issues",
+  "homepage": "https://github.com/ABHISHEKSOUNDALGEKAR/MadeForYou#readme",
+  "author": "Abhishek Soundalgekar",
+  "license": "MIT"
+}
