@@ -2,9 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Repo, GitError } from './git.js';
-import { resolveRange, saveLastSeen } from './range.js';
+import { resolveRange, saveLastSeen, readLastSeen } from './range.js';
 import { analyze } from './analyze.js';
-import { renderTerminal, renderMarkdown, renderJson, makeColors, colorEnabled } from './render.js';
+import { renderTerminal, renderMarkdown, renderJson, renderDoctor, renderDoctorMarkdown, renderDoctorJson, renderDigest, renderDigestMarkdown, makeColors, colorEnabled } from './render.js';
+import { runDoctor } from './doctor.js';
+import { buildDigest } from './digest.js';
 import { runFixes } from './fix.js';
 import { installHooks, uninstallHooks } from './hooks.js';
 import { loadConfig } from './config.js';
@@ -16,9 +18,12 @@ const HELP = `
 catchup — what changed while you were away, and what you need to run.
 
 Usage
-  catchup [range] [options]
+  catchup [range] [options]      what changed, and what to run about it
+  catchup doctor [--fix]         does this machine have what the project needs?
+  catchup setup                  fresh clone? check everything and fix what it can
+  catchup digest [range]         the story of what happened while you were away
   catchup hook install | uninstall
-  catchup demo
+  catchup demo [digest | doctor]
 
 Ranges
   (none)              since you last ran catchup here (or since HEAD last moved)
@@ -27,14 +32,14 @@ Ranges
   <a>...<b>           what b adds on top of a (great for pull requests)
 
 Options
-  -s, --since <when>  compare with where HEAD was at a date, e.g. --since "2 weeks ago"
+  -s, --since <when>  compare with where HEAD was at a date: "2 weeks ago", "monday", 2w, 3d
   -f, --fix           run the suggested steps (asks first)
   -y, --yes           with --fix, don't ask
       --dry-run       with --fix, only show what would run
       --json          machine-readable output
       --markdown      markdown output, for PR comments and CI summaries
   -a, --all           show every item instead of the first few
-  -q, --quiet         print nothing when there is nothing to do
+  -q, --quiet         print nothing when there is nothing to do (doctor: hide passing checks)
       --exit-code     exit with 3 when there are steps to take (for CI)
       --no-save       don't remember this run as "caught up"
       --no-code-scan  skip scanning code for new environment variables
@@ -45,6 +50,8 @@ Options
 
 Examples
   git pull && catchup --fix
+  catchup doctor && npm run dev
+  catchup digest 2w               # back from two weeks off
   catchup --since "monday"
   catchup origin/main...my-feature --markdown
   catchup hook install            # brief you automatically after every pull
@@ -82,6 +89,30 @@ export function parseArgs(argv) {
   return opts;
 }
 
+async function doctorCommand(repo, opts, { colors, errColors, fix }) {
+  const config = loadConfig(repo);
+  const report = await runDoctor(repo, { config });
+  if (opts.format === 'json') {
+    process.stdout.write(`${renderDoctorJson(report)}\n`);
+    return report.counts.fail ? 1 : 0;
+  }
+  if (opts.format === 'markdown') {
+    process.stdout.write(`${renderDoctorMarkdown(report)}\n`);
+    return report.counts.fail ? 1 : 0;
+  }
+  if (!(opts.quiet && !report.counts.fail && !report.counts.warn)) {
+    process.stdout.write(`${renderDoctor(report, { colors, all: opts.all, quiet: opts.quiet })}\n`);
+  }
+  if (!fix || (!report.counts.fail && !report.counts.warn)) return report.counts.fail ? 1 : 0;
+
+  const failed = await runFixes(report, { root: repo.root, yes: opts.yes, dryRun: opts.dryRun, colors: errColors });
+  if (opts.dryRun) return report.counts.fail ? 1 : 0;
+  // Check again, so you see where you really stand.
+  const after = await runDoctor(repo, { config });
+  process.stdout.write(`${renderDoctor(after, { colors, all: opts.all, quiet: true })}\n`);
+  return failed || after.counts.fail ? 1 : 0;
+}
+
 export async function main(argv = process.argv.slice(2)) {
   let opts;
   try {
@@ -109,9 +140,16 @@ export async function main(argv = process.argv.slice(2)) {
       const { dir, start } = buildDemoRepo();
       const repo = new Repo(dir);
       const range = { from: start, to: repo.resolve('HEAD'), label: 'demo: a week of teammates\u2019 changes' };
+      if (sub === 'doctor') {
+        const report = await runDoctor(repo, { config: loadConfig(repo) });
+        process.stdout.write(`${renderDoctor(report, { colors, all: opts.all })}\n`);
+        process.stdout.write(colors.dim(` This was a throwaway demo repository in ${dir}\n Try it on your own project:  cd your-project && catchup doctor\n\n`));
+        return 0;
+      }
       const report = analyze(repo, range, { options: { scanCode: true } });
-      process.stdout.write(`${renderTerminal(report, { colors, all: opts.all })}\n`);
-      process.stdout.write(colors.dim(` This was a throwaway demo repository in ${dir}\n Try it on your own project:  cd your-project && catchup --since "1 week ago"\n\n`));
+      if (sub === 'digest') process.stdout.write(`${renderDigest(buildDigest(repo, range), report, { colors, all: opts.all })}\n`);
+      else process.stdout.write(`${renderTerminal(report, { colors, all: opts.all })}\n`);
+      process.stdout.write(colors.dim(` This was a throwaway demo repository in ${dir}\n Try it on your own project:  cd your-project && ${sub === 'digest' ? 'catchup digest 1w' : 'catchup --since "1 week ago"'}\n\n`));
       return 0;
     }
 
@@ -131,6 +169,25 @@ export async function main(argv = process.argv.slice(2)) {
       }
       process.stderr.write('Usage: catchup hook install | uninstall\n');
       return 2;
+    }
+
+    if ((cmd === 'doctor' || cmd === 'setup') && !opts.hook) {
+      return await doctorCommand(repo, opts, { colors, errColors, fix: opts.fix || cmd === 'setup' });
+    }
+
+    if (cmd === 'digest' && !opts.hook) {
+      // Default: since you last caught up here, or the past week.
+      const last = !sub && !opts.since ? readLastSeen(repo) : null;
+      const range = last && last !== repo.resolve('HEAD')
+        ? { from: last, to: repo.resolve('HEAD'), label: 'since you last caught up' }
+        : resolveRange(repo, { range: sub, since: opts.since || (sub ? undefined : '1 week ago') });
+      const config = loadConfig(repo);
+      const report = analyze(repo, range, { config, options: { scanCode: opts.scanCode, local: opts.format !== 'markdown' } });
+      const digest = buildDigest(repo, range);
+      if (opts.format === 'json') process.stdout.write(`${JSON.stringify({ digest, report: JSON.parse(renderJson(report)) }, null, 2)}\n`);
+      else if (opts.format === 'markdown') process.stdout.write(`${renderDigestMarkdown(digest, report, { all: opts.all })}\n`);
+      else process.stdout.write(`${renderDigest(digest, report, { colors, all: opts.all })}\n`);
+      return 0;
     }
 
     const hookArgs = opts.hook ? opts.positional : [];

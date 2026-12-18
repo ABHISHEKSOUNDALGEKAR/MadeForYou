@@ -1,11 +1,23 @@
-name: 'catchup: what this pull request means for everyone else'
-description: 'Comments on pull requests with the setup steps teammates will need after merging: new dependencies, env vars, migrations, runtime versions and more.'
+name: 'catchup: what changes mean for everyone else'
+description: 'Comments on pull requests with the setup steps teammates will need after merging, and writes a weekly digest of what shipped, who worked where and what to run.'
 author: 'Abhishek Soundalgekar'
 branding:
   icon: 'git-pull-request'
   color: 'purple'
 
 inputs:
+  mode:
+    description: 'pr: comment on pull requests (default). digest: write a digest of recent history, for scheduled runs.'
+    required: false
+    default: 'pr'
+  since:
+    description: 'digest mode: how far back to look, e.g. "1 week ago", 2w, 30d.'
+    required: false
+    default: '1 week ago'
+  create-issue:
+    description: 'digest mode: also open an issue with the digest (needs issues: write).'
+    required: false
+    default: 'false'
   base:
     description: 'Base revision. Defaults to the pull request base.'
     required: false
@@ -33,12 +45,36 @@ outputs:
     value: ${{ steps.report.outputs.steps }}
   report:
     description: 'Path to the markdown report.'
-    value: ${{ steps.report.outputs.report }}
+    value: ${{ steps.report.outputs.report || steps.digest.outputs.report }}
 
 runs:
   using: composite
   steps:
+    - id: digest
+      if: ${{ inputs.mode == 'digest' }}
+      shell: bash
+      env:
+        SINCE: ${{ inputs.since }}
+        ISSUE: ${{ inputs.create-issue }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+          echo "::error::catchup digest needs history. Use actions/checkout with 'fetch-depth: 0'."
+          exit 1
+        fi
+        md="$RUNNER_TEMP/catchup-digest.md"
+        node "$GITHUB_ACTION_PATH/bin/catchup.js" digest --since "$SINCE" --markdown --no-color > "$md"
+        cat "$md" >> "$GITHUB_STEP_SUMMARY"
+        echo "report=$md" >> "$GITHUB_OUTPUT"
+        if [ "$ISSUE" = "true" ]; then
+          title="What happened since $SINCE ($(date -u +%Y-%m-%d))"
+          gh api -X POST "repos/$REPO/issues" -f title="$title" -F body=@"$md" >/dev/null && echo "Opened an issue: $title"
+        fi
+
     - id: report
+      if: ${{ inputs.mode != 'digest' }}
       shell: bash
       env:
         BASE: ${{ inputs.base }}
@@ -62,7 +98,7 @@ runs:
         echo "steps=$count" >> "$GITHUB_OUTPUT"
         echo "report=$md" >> "$GITHUB_OUTPUT"
 
-    - if: ${{ inputs.comment == 'true' && github.event.pull_request.number }}
+    - if: ${{ inputs.mode != 'digest' && inputs.comment == 'true' && github.event.pull_request.number }}
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}

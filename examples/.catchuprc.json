@@ -17,5 +17,12 @@
       "manual": true
     }
   ],
+  "doctor": [
+    {
+      "name": "Local HTTPS certificates exist",
+      "check": "test -f certs/localhost.pem",
+      "fix": "npm run certs"
+    }
+  ],
   "ignore": ["docs/**", "**/*.snap"]
 }

@@ -4,8 +4,8 @@
 
 ### `git pull` tells you what changed. **catchup** tells you what to *do* about it.
 
-A zero-config briefing for the moment you come back to a codebase: after a pull, a rebase, a branch switch or a week off.<br/>
-New dependencies, env variables, database migrations, runtime versions, containers, breaking commits. One screen, one command to fix it all.
+A zero-config toolkit for every moment you come back to a codebase: after a pull, on a fresh clone, or after two weeks off.<br/>
+New dependencies, env variables, database migrations, runtime versions, containers, breaking commits, and whether *your machine* is actually ready. One screen, one command to fix it all.
 
 [![CI](https://github.com/ABHISHEKSOUNDALGEKAR/MadeForYou/actions/workflows/ci.yml/badge.svg)](https://github.com/ABHISHEKSOUNDALGEKAR/MadeForYou/actions/workflows/ci.yml)
 ![zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
@@ -18,6 +18,16 @@ New dependencies, env variables, database migrations, runtime versions, containe
 </div>
 
 ---
+
+## Three commands, one question: *what do I need to know right now?*
+
+| When | Run | You get |
+|---|---|---|
+| **You just pulled** | `catchup` | What changed that affects your machine, and the exact commands to run. |
+| **You just cloned, or "it works on my machine"** | `catchup doctor` | Every runtime, tool, package, env key, hook and service the project needs, checked against what you actually have. |
+| **You were away** | `catchup digest 2w` | What shipped, what got fixed, which releases went out, who worked where, and then what to run. |
+
+Add `--fix` to the first two and catchup runs the fixes for you. `catchup setup` is the one-liner for a fresh clone.
 
 ## The problem
 
@@ -42,6 +52,12 @@ catchup          # what changed, and what you need to run
 catchup --fix    # ...and run it
 ```
 
+And when it's not about what changed, but about *your machine*:
+
+```bash
+catchup doctor   # ✖ Node.js 18.19.0  .nvmrc wants 22   ✖ .env  2 keys missing   ▲ port 5432 already in use
+```
+
 No config. No network calls. Nothing leaves your machine. It reads git and prints facts.
 
 ## Try it in 5 seconds
@@ -49,7 +65,9 @@ No config. No network calls. Nothing leaves your machine. It reads git and print
 You need [Node.js](https://nodejs.org) 18 or newer and git. This builds a throwaway repo with a realistic week of teammates' changes and briefs you on it:
 
 ```bash
-npx github:ABHISHEKSOUNDALGEKAR/MadeForYou demo
+npx github:ABHISHEKSOUNDALGEKAR/MadeForYou demo          # the after-pull briefing
+npx github:ABHISHEKSOUNDALGEKAR/MadeForYou demo digest   # the "while you were away" story
+npx github:ABHISHEKSOUNDALGEKAR/MadeForYou demo doctor   # is this machine ready?
 ```
 
 ## Install
@@ -102,7 +120,7 @@ catchup hook install   # brief me automatically after every pull, rebase and bra
 
 ```bash
 catchup                          # since you last ran catchup here (or since HEAD last moved)
-catchup --since "2 weeks ago"    # back from vacation
+catchup --since "2 weeks ago"    # back from vacation (or simply: catchup 2w)
 catchup --since monday
 catchup v2.3.0                   # from a tag/branch/commit to HEAD
 catchup main..release            # between any two revisions
@@ -135,6 +153,52 @@ It compares the **tree you had** with the **tree you have now**, so it's correct
 - Steps that touch your local database are labelled.
 - Things it can't do safely on its own (like `nvm install`, which is a shell function, or rebuilding a dev container) are listed as "run yourself" and never executed.
 - If a step fails, it tells you and moves on to the next one.
+
+## `catchup doctor`: is this machine ready for this project?
+
+The briefing tells you what *changed*. The doctor checks where you *are*. It reads the project, works out everything it needs, and checks each thing against your machine. No config.
+
+<div align="center"><img src="docs/demo-doctor.svg" alt="catchup doctor output" width="700"/></div>
+
+```bash
+catchup doctor          # check everything
+catchup doctor --fix    # check, fix what can be fixed safely, then check again
+catchup setup           # the same as doctor --fix: the one command for a fresh clone
+catchup doctor -q       # only show problems
+catchup doctor && npm run dev   # exits 1 when something is broken
+```
+
+| | What it checks | How it knows | What it can fix |
+|---|---|---|---|
+| 🧰 | **Runtimes**: Node.js, Python, Ruby, Go, Rust, Java, Bun, Deno, Terraform | `.nvmrc`, `.node-version`, `engines`, `volta`, `.python-version`, `requires-python`, `.ruby-version`, `Gemfile`, `go.mod`, `rust-toolchain`, `.java-version`, `.sdkmanrc`, `.tool-versions`, `mise.toml`, … matched with real semver ranges | `mise install`, `asdf install`, `uv python install`, `pyenv install`, `rbenv install`, `rustup show`, `volta install` |
+| 🔧 | **Tools** the project uses | pnpm, Yarn, Bundler, Composer, Poetry, uv, PDM, Pipenv, Cargo, .NET, Maven, Gradle, Flutter, Dart, Elixir, Swift, CocoaPods, make, just, Task, Docker, mise, asdf, direnv, Nix, devbox, pre-commit. Plus whether your pnpm/Yarn matches `packageManager` | `corepack enable pnpm`, `gem install bundler`, … |
+| 📦 | **Dependencies installed, and from the current lockfile** | Every direct dependency present in `node_modules` at a version its range accepts; lockfile newer than your last install; Python virtualenv; `bundle check`; Composer `vendor/`; Dart, Elixir; CocoaPods `Manifest.lock` | `npm/pnpm/yarn/bun install`, `uv sync`, `bundle install`, `pod install`, … |
+| 🔑 | **Env files** | Each `.env.example` (and friends) against your `.env`: missing file, missing keys, keys left empty | Copies the template, or appends the missing keys |
+| 🌿 | **Repository** | Submodules not checked out or at the wrong commit, Git LFS files still placeholders, husky / lefthook / pre-commit configured but not active in your clone, how far behind upstream you are | `git submodule update --init`, `git lfs pull`, `pre-commit install`, … |
+| 🐳 | **Services** | Docker running, every compose service up, and ports the project needs (`PORT=3000`, `5432:5432`) already taken by something else | `docker compose up -d` |
+| 📏 | **Your own checks** | Any command you add to `.catchuprc.json` | Whatever you tell it to |
+
+The doctor never installs a language or touches your shell setup on its own: those steps are shown as "run yourself". It makes no network requests; it only asks your tools for their versions.
+
+## `catchup digest`: what happened while you were away
+
+Back from two weeks off? Switching back to a project after a month? The digest tells the *story*, then the briefing tells you what to run.
+
+<div align="center"><img src="docs/demo-digest.svg" alt="catchup digest output" width="760"/></div>
+
+```bash
+catchup digest              # since you last caught up here (or the past week)
+catchup digest 2w           # the past two weeks (also: 3d, 1m, "since monday" via --since)
+catchup digest v2.0.0       # everything since a release
+catchup digest 2w --markdown > weekly.md   # for chat, a wiki, or a team update
+```
+
+- **Releases** tagged in the range.
+- **Breaking** changes first, then **New**, **Fixed**, **Faster** and **Removed**, read from conventional commits (`feat(api): …`) and plain English ("Add …", "Fix …") alike.
+- **Who worked on what**: each person's commits and the areas they touched, with bots kept out of the way.
+- **Where**: which parts of the codebase changed most, with lines added and removed.
+- **Files**: new and removed folders, renames, and the busiest files.
+- Then the full **after-pull briefing**: dependencies, env, migrations and the commands to run.
 
 ## Automatic briefings after every pull
 
@@ -212,6 +276,40 @@ The comment looks like this:
 
 Outputs: `steps` (number of findings needing attention) and `report` (path to the markdown). The report is always added to the job summary, even for pull requests from forks.
 
+### A weekly digest for the whole team
+
+The same action writes the digest on a schedule, into the job summary and, if you like, as an issue everyone can read:
+
+```yaml
+# .github/workflows/weekly-digest.yml
+name: weekly digest
+on:
+  schedule:
+    - cron: '0 9 * * MON'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ABHISHEKSOUNDALGEKAR/MadeForYou@main
+        with:
+          mode: digest
+          since: 1 week ago
+          create-issue: true
+```
+
+| Input | Default | |
+|---|---|---|
+| `mode` | `pr` | `digest` writes a digest instead of a PR comment. |
+| `since` | `1 week ago` | How far back the digest looks (`2w`, `30d`, …). |
+| `create-issue` | `false` | Also open an issue with the digest. |
+
 Using GitLab, Bitbucket or something else? `catchup "$BASE...$HEAD" --markdown` prints the same report; post it however your CI likes.
 
 ## Team rules
@@ -238,6 +336,19 @@ Every project has its own "if you touch X, run Y". Teach catchup in `.catchuprc.
       "manual": true
     }
   ],
+  "doctor": [
+    {
+      "name": "Local HTTPS certificates exist",
+      "check": "test -f certs/localhost.pem",
+      "fix": "npm run certs"
+    },
+    {
+      "name": "Logged in to the private registry",
+      "check": "npm whoami --registry https://npm.acme.dev",
+      "hint": "Run `npm login --registry https://npm.acme.dev`",
+      "level": "warn"
+    }
+  ],
   "ignore": ["docs/**", "**/*.snap"],
   "disable": ["tooling"]
 }
@@ -252,10 +363,14 @@ Every project has its own "if you touch X, run Y". Teach catchup in `.catchuprc.
 | `rules[].category` | Section to show it under (default: "Project rules"). |
 | `ignore` | Files catchup should pretend didn't change. |
 | `disable` | Built-in checks to turn off: `runtime`, `node`, `ecosystems`, `env`, `database`, `containers`, `repository`, `commits`, `tooling`. |
+| `doctor[].check` | A command that exits `0` when all is well. Runs in the repo root, with a 15 second timeout (`timeout` to change it). |
+| `doctor[].fix` | A command `catchup doctor --fix` runs when the check fails (`manual: true` to only show it). |
+| `doctor[].hint` / `message` | What to tell people when it fails. `level: "warn"` makes it a warning instead of a problem. |
+| `doctorDisable` | Doctor sections to turn off: `runtime`, `tools`, `dependencies`, `environment`, `repository`, `services`, `custom`. |
 
 ## JSON output
 
-`catchup --json` prints the full report: range, stats, every finding with its items and commands. Use it to build a Slack bot, a dashboard, an editor extension, or a "welcome back" message in your dev server.
+`catchup --json`, `catchup doctor --json` and `catchup digest --json` all print machine-readable reports. `catchup --json` prints the full briefing: range, stats, every finding with its items and commands. Use it to build a Slack bot, a dashboard, an editor extension, or a "welcome back" message in your dev server.
 
 ```jsonc
 {
@@ -285,6 +400,8 @@ There are good tools that run a command when a file changes after a pull, like [
 | Flags major upgrades and breaking commits | ✅ | ❌ |
 | Finds env vars that code uses but nobody documented | ✅ | ❌ |
 | Compares against *your* machine (your `.env`, your Node version) | ✅ | ❌ |
+| Checks a fresh clone end to end (`catchup doctor`) | ✅ | ❌ |
+| Tells the story of a stretch of history (`catchup digest`) | ✅ | ❌ |
 | Any range: last time, a date, a tag, a PR | ✅ | after pull only |
 | PR comments in CI | ✅ | ❌ |
 | Custom rules | ✅ | ✅ |
@@ -292,7 +409,9 @@ There are good tools that run a command when a file changes after a pull, like [
 
 ## FAQ
 
-**Does it send my code anywhere?** No. It makes no network requests at all. It runs `git` locally and reads files.
+**Does it send my code anywhere?** No. It makes no network requests at all. It runs `git` locally and reads files. `catchup doctor` also asks your installed tools for their versions (`node --version`, `docker info`, …) and checks local ports on `127.0.0.1`.
+
+**How is `doctor` different from a `make doctor` script?** It needs no script. It reads the files your project already has (pins, lockfiles, templates, compose files, hook configs) and works out the checks itself. Teams can still add their own on top in `.catchuprc.json`.
 
 **Does it slow down `git pull`?** On a pull of a few dozen commits it takes well under a second. A year of history in a large Django project takes about 1.5 seconds.
 
@@ -306,20 +425,29 @@ There are good tools that run a command when a file changes after a pull, like [
 
 ## How it works
 
+**The briefing (`catchup`)**
+
 1. Work out the two revisions to compare (remembered position, `HEAD@{1}`, date, range or hook arguments).
 2. One `git diff --raw` gives every changed path, with renames and submodule modes.
 3. Independent **detectors** (`src/detectors/`) each look at the paths they understand, read the before and after versions with `git show`, and parse them with small built-in parsers: lockfiles, dotenv, compose, `.tool-versions`, `go.mod`, Makefiles and more.
 4. Findings are grouped, commands are de-duplicated, and the report is rendered for a terminal, markdown or JSON.
 
+**The doctor** (`src/doctor.js`) lists the project's files with `git ls-files`, decides which runtimes, tools, installs, env files, hooks and services apply, and runs one small check for each. Version ranges are matched by a tiny built-in semver reader (`src/semver.js`).
+
+**The digest** (`src/digest.js`) reads one `git log --name-only`, one `git diff --numstat` and the tags in range, then groups commits like release notes.
+
 Adding a new ecosystem is usually one line in [`src/detectors/ecosystems.js`](src/detectors/ecosystems.js). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
 
+- [x] `catchup doctor` and `catchup setup`: check and fix a machine against the project
+- [x] `catchup digest`: the story of what happened while you were away
+- [x] Weekly team digest from the GitHub Action
+- [ ] `catchup doctor`: pending database migrations, using each framework's own status command
 - [ ] `catchup explain <file>`: who changed a config file and why, from commit messages
 - [ ] More migration tools (Liquibase changelog parsing, Atlas, dbmate)
 - [ ] Kubernetes / Helm values changes for local clusters
 - [ ] VS Code extension that shows the briefing after a pull
-- [ ] Team digest: `catchup --since "1 week ago" --markdown` posted to chat on a schedule
 
 Ideas and pull requests are welcome.
 

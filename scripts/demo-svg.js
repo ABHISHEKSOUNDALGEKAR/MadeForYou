@@ -1,13 +1,31 @@
-// Renders `catchup demo` into docs/demo.svg (a terminal screenshot for the README).
-// Usage: node scripts/demo-svg.js
+// Renders `catchup demo` into terminal screenshots for the README.
+// Usage: node scripts/demo-svg.js            → docs/demo.svg, docs/demo-digest.svg, docs/demo-doctor.svg
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const res = spawnSync(process.execPath, [path.join(root, 'bin', 'catchup.js'), 'demo'], { encoding: 'utf8', env: { ...process.env, FORCE_COLOR: '1' } });
-const lines = res.stdout.replace(/\n+$/, '').split('\n').filter((l) => !/throwaway demo|Try it on your own/.test(l));
+const SHOTS = [
+  { args: [], file: 'demo.svg', title: '~/acme-shop — git pull &amp;&amp; catchup' },
+  { args: ['digest'], file: 'demo-digest.svg', title: '~/acme-shop — catchup digest 1w', cut: /What this means for your machine/ },
+  { args: ['doctor'], file: 'demo-doctor.svg', title: '~/acme-shop — catchup doctor' },
+];
+
+for (const shot of SHOTS) render(shot);
+
+function render({ args, file, title, cut }) {
+const res = spawnSync(process.execPath, [path.join(root, 'bin', 'catchup.js'), 'demo', ...args], { encoding: 'utf8', env: { ...process.env, FORCE_COLOR: '1' } });
+let lines = res.stdout
+  .replace(/\n+$/, '')
+  .replace(/\/\S*catchup-demo-\w+/g, '~/acme-shop')
+  .split('\n')
+  .filter((l) => !/throwaway demo|Try it on your own/.test(l));
+if (cut) {
+  const i = lines.findIndex((l) => cut.test(l));
+  // Keep the story; end on the divider so the picture stays short.
+  if (i > 0) lines = lines.slice(0, i - 1);
+}
 
 const PALETTE = { 31: '#ff6b6b', 32: '#5af78e', 33: '#f3f99d', 34: '#57c7ff', 35: '#ff6ac1', 36: '#9aedfe', 90: '#7b8496' };
 const FG = '#e6e6e6';
@@ -57,10 +75,11 @@ const rows = lines.map((line, i) => {
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
 <rect width="100%" height="100%" rx="10" fill="${BG}"/>
 <circle cx="20" cy="18" r="6" fill="#ff5f57"/><circle cx="40" cy="18" r="6" fill="#febc2e"/><circle cx="60" cy="18" r="6" fill="#28c840"/>
-<text x="${width / 2}" y="22" fill="#7b8496" font-size="12" text-anchor="middle">~/acme-shop — git pull &amp;&amp; catchup</text>
+<text x="${width / 2}" y="22" fill="#7b8496" font-size="12" text-anchor="middle">${title}</text>
 ${rows.join('\n')}
 </svg>
 `;
 fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
-fs.writeFileSync(path.join(root, 'docs', 'demo.svg'), svg);
-console.log(`wrote docs/demo.svg (${width}x${height})`);
+fs.writeFileSync(path.join(root, 'docs', file), svg);
+console.log(`wrote docs/${file} (${width}x${height})`);
+}

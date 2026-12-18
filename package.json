@@ -1,7 +1,7 @@
 {
   "name": "catchup-git",
-  "version": "1.0.0",
-  "description": "What changed while you were away, and what you need to run. A zero-config briefing after every git pull: new dependencies, env vars, migrations, runtime versions, containers and more.",
+  "version": "1.1.0",
+  "description": "Every way you come back to a codebase, covered: a zero-config briefing after every git pull, a doctor that checks your machine against the project, and a digest of what happened while you were away.",
   "type": "module",
   "bin": {
     "catchup": "bin/catchup.js",
@@ -32,6 +32,10 @@
     "migrations",
     "dotenv",
     "monorepo",
+    "doctor",
+    "setup",
+    "changelog",
+    "digest",
     "cli"
   ],
   "repository": {

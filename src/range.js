@@ -21,6 +21,19 @@ export function saveLastSeen(repo, sha) {
   fs.writeFileSync(file, `${sha}\n`);
 }
 
+const UNITS = { h: 'hour', d: 'day', w: 'week', m: 'month', y: 'year' };
+
+/** "2w" → "2 weeks ago", "3d" → "3 days ago". Anything else is passed to git as is. */
+export function normalizeSince(text) {
+  if (text == null) return text;
+  const m = String(text).trim().match(/^(\d+)\s*(h|hrs?|hours?|d|days?|w|wks?|weeks?|m|mo|mos|months?|y|yrs?|years?)$/i);
+  if (!m) return text;
+  const unit = UNITS[m[2][0].toLowerCase()];
+  return `${m[1]} ${unit}${m[1] === '1' ? '' : 's'} ago`;
+}
+
+export const isDuration = (text) => normalizeSince(text) !== text;
+
 function must(repo, rev) {
   const sha = repo.resolve(rev);
   if (!sha) throw new GitError(`Unknown revision: ${rev}`);
@@ -53,7 +66,14 @@ export function resolveRange(repo, { range, since, hook, hookArgs = [] } = {}) {
     return { from: orig, to: head, label: hook === 'post-merge' ? 'pull' : 'rebase', auto: true };
   }
 
+  // A bare duration like "2w" means --since, unless it is also the name of a revision.
+  if (range && !since && isDuration(range) && !repo.resolve(range)) {
+    since = range;
+    range = null;
+  }
+
   if (since) {
+    since = normalizeSince(since);
     const out = repo.run(['rev-list', '-1', `--before=${since}`, 'HEAD'], { allowFail: true });
     const from = out && out.trim() ? out.trim() : EMPTY_TREE;
     return { from, to: head, label: `since ${since}` };

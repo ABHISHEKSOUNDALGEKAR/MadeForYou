@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="767" height="602" viewBox="0 0 767 602" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
+<rect width="100%" height="100%" rx="10" fill="#1a1b26"/>
+<circle cx="20" cy="18" r="6" fill="#ff5f57"/><circle cx="40" cy="18" r="6" fill="#febc2e"/><circle cx="60" cy="18" r="6" fill="#28c840"/>
+<text x="383.5" y="22" fill="#7b8496" font-size="12" text-anchor="middle">~/acme-shop — catchup doctor</text>
+
+<text x="22.0" y="71" fill="#e6e6e6" xml:space="preserve"> </text><rect x="30.4" y="57" width="134.4" height="19" rx="3" fill="#bb9af7"/><text x="30.4" y="71" fill="#1a1b26" font-weight="700" xml:space="preserve"> catchup doctor </text><text x="164.8" y="71" fill="#e6e6e6" xml:space="preserve"> </text><text x="173.2" y="71" fill="#e6e6e6" opacity="0.55" xml:space="preserve">~/acme-shop (main)</text>
+<text x="22.0" y="90" fill="#e6e6e6" xml:space="preserve"> 6 checks</text><text x="97.6" y="90" fill="#e6e6e6" opacity="0.55" xml:space="preserve">  ·  </text><text x="139.6" y="90" fill="#e6e6e6" xml:space="preserve">3 problems</text>
+
+<text x="22.0" y="128" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="128" fill="#ff6ac1" font-weight="700" xml:space="preserve">RUNTIME</text>
+<text x="22.0" y="147" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="147" fill="#5af78e" xml:space="preserve">✔</text><text x="38.8" y="147" fill="#e6e6e6" xml:space="preserve"> Node.js 22.24.0  </text><text x="190.0" y="147" fill="#e6e6e6" opacity="0.55" xml:space="preserve">matches .nvmrc</text>
+
+<text x="22.0" y="185" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="185" fill="#ff6ac1" font-weight="700" xml:space="preserve">TOOLS</text>
+<text x="22.0" y="204" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="204" fill="#5af78e" xml:space="preserve">✔</text><text x="38.8" y="204" fill="#e6e6e6" xml:space="preserve"> npm 10.9.9</text>
+<text x="22.0" y="223" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="223" fill="#5af78e" xml:space="preserve">✔</text><text x="38.8" y="223" fill="#e6e6e6" xml:space="preserve"> make 4.3</text>
+<text x="22.0" y="242" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="242" fill="#ff6b6b" xml:space="preserve">✖</text><text x="38.8" y="242" fill="#e6e6e6" xml:space="preserve"> </text><text x="47.2" y="242" fill="#e6e6e6" font-weight="700" xml:space="preserve">Docker is not installed</text><text x="240.4" y="242" fill="#e6e6e6" xml:space="preserve">  </text><text x="257.2" y="242" fill="#ff6b6b" xml:space="preserve">this project uses it</text>
+<text x="22.0" y="261" fill="#e6e6e6" xml:space="preserve">     </text><text x="64.0" y="261" fill="#5af78e" xml:space="preserve">→</text><text x="72.4" y="261" fill="#e6e6e6" xml:space="preserve"> install Docker: https://docs.docker.com/get-docker/</text>
+
+<text x="22.0" y="299" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="299" fill="#ff6ac1" font-weight="700" xml:space="preserve">DEPENDENCIES</text>
+<text x="22.0" y="318" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="318" fill="#ff6b6b" xml:space="preserve">✖</text><text x="38.8" y="318" fill="#e6e6e6" xml:space="preserve"> </text><text x="47.2" y="318" fill="#e6e6e6" font-weight="700" xml:space="preserve">JavaScript packages</text><text x="206.8" y="318" fill="#e6e6e6" xml:space="preserve">  </text><text x="223.6" y="318" fill="#ff6b6b" xml:space="preserve">not installed yet (no node_modules)</text>
+<text x="22.0" y="337" fill="#e6e6e6" xml:space="preserve">     </text><text x="64.0" y="337" fill="#5af78e" xml:space="preserve">$</text><text x="72.4" y="337" fill="#e6e6e6" xml:space="preserve"> </text><text x="80.8" y="337" fill="#e6e6e6" font-weight="700" xml:space="preserve">npm install</text>
+
+<text x="22.0" y="375" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="375" fill="#ff6ac1" font-weight="700" xml:space="preserve">ENVIRONMENT</text>
+<text x="22.0" y="394" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="394" fill="#ff6b6b" xml:space="preserve">✖</text><text x="38.8" y="394" fill="#e6e6e6" xml:space="preserve"> </text><text x="47.2" y="394" fill="#e6e6e6" font-weight="700" xml:space="preserve">.env</text><text x="80.8" y="394" fill="#e6e6e6" xml:space="preserve">  </text><text x="97.6" y="394" fill="#ff6b6b" xml:space="preserve">2 keys from .env.example not set</text>
+<text x="22.0" y="413" fill="#e6e6e6" xml:space="preserve">     </text><text x="64.0" y="413" fill="#ff6b6b" xml:space="preserve">-</text><text x="72.4" y="413" fill="#e6e6e6" xml:space="preserve"> STRIPE_SECRET_KEY  </text><text x="240.4" y="413" fill="#e6e6e6" opacity="0.55" xml:space="preserve">missing</text>
+<text x="22.0" y="432" fill="#e6e6e6" xml:space="preserve">     </text><text x="64.0" y="432" fill="#ff6b6b" xml:space="preserve">-</text><text x="72.4" y="432" fill="#e6e6e6" xml:space="preserve"> REDIS_URL  </text><text x="173.2" y="432" fill="#e6e6e6" opacity="0.55" xml:space="preserve">missing</text>
+<text x="22.0" y="451" fill="#e6e6e6" xml:space="preserve">     </text><text x="64.0" y="451" fill="#5af78e" xml:space="preserve">→</text><text x="72.4" y="451" fill="#e6e6e6" xml:space="preserve"> append 2 missing keys to .env (with example values)</text><text x="509.2" y="451" fill="#e6e6e6" opacity="0.55" xml:space="preserve">  (then fill in real values)</text>
+
+<text x="22.0" y="489" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="489" fill="#e6e6e6" opacity="0.55" xml:space="preserve">────────────────────────────────────────────────────</text>
+<text x="22.0" y="508" fill="#e6e6e6" xml:space="preserve"> </text><text x="30.4" y="508" fill="#9aedfe" xml:space="preserve">▶</text><text x="38.8" y="508" fill="#e6e6e6" xml:space="preserve"> </text><text x="47.2" y="508" fill="#e6e6e6" font-weight="700" xml:space="preserve">2 fixes</text><text x="106.0" y="508" fill="#e6e6e6" xml:space="preserve"> can be run for you:  </text><text x="290.8" y="508" fill="#5af78e" font-weight="700" xml:space="preserve">catchup doctor --fix</text>
+
+
+
+</svg>

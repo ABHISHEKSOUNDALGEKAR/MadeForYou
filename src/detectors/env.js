@@ -3,7 +3,7 @@ import { baseOf, dirOf, joinPath } from '../util.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const TEMPLATE_RE = /^(\.env(\.[\w-]+)*\.(example|sample|template|dist|defaults|tpl)|env\.(example|sample|template)|\.env\.[\w.-]*example)$/i;
+export const TEMPLATE_RE = /^(\.env(\.[\w-]+)*\.(example|sample|template|dist|defaults|tpl)|env\.(example|sample|template)|\.env\.[\w.-]*example)$/i;
 const SECRETISH = /(secret|token|password|passwd|private|api[_-]?key|credential|dsn)/i;
 
 /** Where the developer's real env file for a template lives: .env.example → .env, .env.test.example → .env.test */
@@ -41,7 +41,7 @@ function mask(key, value) {
   return value.length > 40 ? `${value.slice(0, 37)}…` : value;
 }
 
-function appendToEnv(root, localFile, entries) {
+export function appendToEnv(root, localFile, entries) {
   const target = path.join(root, localFile);
   const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
   const lines = entries.map(([k, v]) => `${k}=${v ?? ''}`);

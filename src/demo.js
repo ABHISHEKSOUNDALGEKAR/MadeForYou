@@ -76,13 +76,14 @@ export function buildDemoRepo() {
   pkg.scripts['db:seed'] = 'tsx prisma/seed.ts';
   write('package.json', json(pkg));
   write('package-lock.json', json({ name: 'acme-shop', lockfileVersion: 3, packages: { 'node_modules/zod': { version: '3.24.1' } } }));
-  commit('Marco', 'refactor: replace moment with date-fns, validate input with zod');
+  commit('Marco', 'fix: wrong delivery dates across time zones (moment → date-fns), validate input with zod');
 
   write('.env.example', 'DATABASE_URL=postgres://localhost:5432/shop\nNEXT_PUBLIC_SITE_URL=http://localhost:3000\nSTRIPE_SECRET_KEY=\nREDIS_URL=redis://localhost:6379\n');
   write('src/payments.ts', 'const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);\nconst webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;\n');
   write('prisma/schema.prisma', 'model User {\n  id    Int    @id @default(autoincrement())\n  email String @unique\n  orders Order[]\n}\n\nmodel Order {\n  id     Int  @id @default(autoincrement())\n  userId Int\n  user   User @relation(fields: [userId], references: [id])\n}\n');
   write('prisma/migrations/20260108093000_add_orders/migration.sql', 'CREATE TABLE "Order" (id SERIAL PRIMARY KEY, "userId" INT REFERENCES "User"(id));\n');
   commit('Aisha', 'feat(checkout): Stripe payments and orders table');
+  git(['tag', 'v1.4.0'], 'Aisha');
 
   write('docker-compose.yml', 'services:\n  db:\n    image: postgres:17\n    ports:\n      - "5432:5432"\n  redis:\n    image: redis:7-alpine\n    ports:\n      - "6379:6379"\n');
   write('.nvmrc', '22\n');
@@ -92,7 +93,7 @@ export function buildDemoRepo() {
   commit('Priya', 'feat(api)!: remove the v1 REST endpoints');
 
   write('Makefile', 'dev:\n\tnpm run dev\n\nseed:\n\tnpm run db:seed\n');
-  commit('Aisha', 'chore: make seed');
+  commit('Aisha', 'feat(db): `make seed` fills a fresh database with demo products');
 
   return { dir, start };
 }

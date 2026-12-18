@@ -22,6 +22,9 @@ src/cli.js                argument parsing and commands
 src/range.js              which two revisions to compare
 src/git.js                small wrapper around the git CLI
 src/analyze.js            runs the detectors and builds the report
+src/doctor.js             catchup doctor: checks this machine against the project
+src/digest.js             catchup digest: releases, highlights, people and areas
+src/semver.js             small semver range matching for pins and engines
 src/detectors/*.js        one file per area: node, ecosystems, env, runtime, database, ...
 src/parsers.js            dependency-free parsers for lockfiles and config formats
 src/render.js             terminal, markdown and JSON output

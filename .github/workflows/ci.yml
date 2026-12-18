@@ -21,3 +21,5 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
       - run: node bin/catchup.js demo
+      - run: node bin/catchup.js demo digest
+      - run: node bin/catchup.js demo doctor
