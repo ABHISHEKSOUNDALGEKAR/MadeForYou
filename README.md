@@ -534,7 +534,7 @@ export default {
 };
 ```
 
-List it under `"plugins"` in `.catchuprc.json`. `ctx` also offers `ctx.show('from' | 'to', file)`, `ctx.existsAt(side, file)`, `ctx.commits`, `ctx.readLocal(file)` and `ctx.addedLines(['*.ts'])`. A plugin that throws is reported and skipped; it never breaks the briefing.
+List it under `"plugins"` in `.catchuprc.json`. `ctx` also offers `ctx.show('from' | 'to', file)`, `ctx.existsAt(side, file)`, `ctx.commits`, `ctx.readLocal(file)` and `ctx.addedLines(['*.ts'])`. A plugin that throws is reported and skipped; it never breaks the briefing. Plugins work on every supported Node.js version; if yours imports other local files, name it `.mjs` (or set `"type": "module"` in `package.json`).
 
 ## JSON output
 
