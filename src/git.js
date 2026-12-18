@@ -145,6 +145,64 @@ export class Repo {
     return out ? new Date(Number(out.trim()) * 1000) : null;
   }
 
+  /** The email this clone commits with, or null. */
+  userEmail() {
+    const out = this.run(['config', 'user.email'], { allowFail: true });
+    return out ? out.trim().toLowerCase() || null : null;
+  }
+
+  /** Files an author touched in their most recent commits reachable from rev. */
+  filesBy(email, rev, { limit = 300 } = {}) {
+    if (!rev || rev === EMPTY_TREE) return new Set();
+    const out = this.run(['log', '--no-merges', `--author=<${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}>`, '-i', '-n', String(limit), '--format=', '--name-only', rev], { allowFail: true }) || '';
+    return new Set(out.split('\n').map((l) => l.trim()).filter(Boolean));
+  }
+
+  /** For each file changed between two revisions: who changed it (name and email). */
+  authorsByFile(from, to) {
+    const range = from === EMPTY_TREE ? [to] : [`${from}..${to}`];
+    const out = this.run(['log', '--no-merges', '--format=%x1e%ae%x1f%an', '--name-only', ...range], { allowFail: true }) || '';
+    const map = new Map();
+    for (const rec of out.split('\x1e')) {
+      const lines = rec.split('\n').map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) continue;
+      const [email, name] = lines[0].split('\x1f');
+      for (const file of lines.slice(1)) {
+        if (!map.has(file)) map.set(file, new Map());
+        map.get(file).set(email.toLowerCase(), name);
+      }
+    }
+    return map;
+  }
+
+  /** Files with local edits (staged, unstaged or untracked), from git status. */
+  dirtyFiles() {
+    const out = this.run(['status', '--porcelain', '-z', '--untracked-files=normal'], { allowFail: true }) || '';
+    const parts = out.split('\0');
+    const files = [];
+    for (let i = 0; i < parts.length; i++) {
+      const rec = parts[i];
+      if (!rec) continue;
+      files.push(rec.slice(3));
+      if (rec[0] === 'R' || rec[0] === 'C') i++; // the next entry is the old name
+    }
+    return files;
+  }
+
+  /** The upstream of the current branch (e.g. origin/main), or null. */
+  upstream() {
+    const out = this.run(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'], { allowFail: true });
+    return out ? out.trim() || null : null;
+  }
+
+  /** The branch other work merges into: origin/HEAD, else main, master, trunk or develop. */
+  defaultBranch() {
+    const head = this.run(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'], { allowFail: true });
+    if (head && head.trim()) return head.trim();
+    for (const b of ['origin/main', 'main', 'origin/master', 'master', 'origin/trunk', 'trunk', 'origin/develop', 'develop']) if (this.resolve(b)) return b;
+    return null;
+  }
+
   /** Read a file from the working tree (not from git). */
   readLocal(file) {
     try {

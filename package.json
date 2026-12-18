@@ -1,7 +1,7 @@
 {
   "name": "catchup-git",
-  "version": "1.1.0",
-  "description": "Every way you come back to a codebase, covered: a zero-config briefing after every git pull, a doctor that checks your machine against the project, and a digest of what happened while you were away.",
+  "version": "2.0.0",
+  "description": "Every way you come back to a codebase, covered: preview a pull before you pull, a zero-config briefing after it, a doctor that checks your machine against the project, a digest of what happened while you were away, and affected workspaces for monorepos. 50 package managers, zero dependencies.",
   "type": "module",
   "bin": {
     "catchup": "bin/catchup.js",
@@ -36,6 +36,13 @@
     "setup",
     "changelog",
     "digest",
+    "affected",
+    "workspaces",
+    "nx",
+    "turborepo",
+    "pnpm",
+    "vscode",
+    "merge-conflicts",
     "cli"
   ],
   "repository": {

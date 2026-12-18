@@ -9,6 +9,13 @@ import {
   parseMixLock,
   parsePackageResolved,
   parsePodfileLock,
+  parseJuliaManifest,
+  parseRenvLock,
+  parseCondaEnv,
+  parseNameVersionList,
+  parseShardLock,
+  parseCartfileResolved,
+  parseGleamManifest,
 } from '../parsers.js';
 import { baseOf, dirOf, joinPath, diffVersionMaps, summarizeCounts } from '../util.js';
 
@@ -63,14 +70,49 @@ export const ECOSYSTEMS = [
     manual: true,
     hint: 'or re-sync the project in your IDE',
   },
-  { name: 'Terraform', files: ['.terraform.lock.hcl'], run: 'terraform init -upgrade' },
+  { name: 'Terraform', files: ['.terraform.lock.hcl'], run: (file, ctx, dir) => ([...ctx.tree('to')].some((f) => dirOf(f) === dir && f.endsWith('.tofu')) ? 'tofu init -upgrade' : 'terraform init -upgrade') },
+  // Data science and scientific computing
+  { name: 'conda', files: ['environment.yml', 'environment.yaml', 'conda-lock.yml'], lock: 'environment.yml', parse: parseCondaEnv, run: (key, ctx, dir) => `conda env update --file ${['environment.yml', 'environment.yaml'].find((f) => ctx.existsAt('to', joinPath(dir, f))) || 'environment.yml'} --prune` },
+  { name: 'Pixi', files: ['pixi.lock', 'pixi.toml'], run: 'pixi install' },
+  { name: 'R (renv)', files: ['renv.lock'], lock: 'renv.lock', parse: parseRenvLock, run: 'Rscript -e "renv::restore()"' },
+  { name: 'Julia', files: ['Manifest.toml', 'Project.toml'], lock: 'Manifest.toml', parse: parseJuliaManifest, when: (ctx, dir) => ['Manifest.toml', 'JuliaProject.toml'].some((f) => ctx.existsAt('to', joinPath(dir, f))) || /^uuid\s*=/m.test(ctx.show('to', joinPath(dir, 'Project.toml')) || ''), run: 'julia --project -e "using Pkg; Pkg.instantiate()"' },
+  // JVM languages beyond Maven and Gradle
+  { name: 'sbt', files: /^(build\.sbt|plugins\.sbt|build\.properties)$/, when: (ctx, dir) => ctx.existsAt('to', joinPath(dir, 'build.sbt')) || ctx.existsAt('to', joinPath(dirOf(dir), 'build.sbt')), run: 'sbt update' },
+  { name: 'Clojure CLI', files: ['deps.edn'], run: 'clojure -P' },
+  { name: 'Leiningen', files: ['project.clj'], run: 'lein deps' },
+  { name: 'Mill', files: ['build.mill', 'build.sc'], run: './mill __.compile', manual: true },
+  // Functional languages
+  { name: 'Stack', files: ['stack.yaml', 'stack.yaml.lock', 'package.yaml'], when: (ctx, dir) => ctx.existsAt('to', joinPath(dir, 'stack.yaml')), run: 'stack build --only-dependencies' },
+  { name: 'Cabal', files: /^(cabal\.project(\.freeze|\.local)?|[\w-]+\.cabal)$/, run: 'cabal build --only-dependencies all' },
+  { name: 'opam', files: /^([\w-]+\.opam|opam|[\w-]+\.opam\.locked|dune-project)$/, run: 'opam install . --deps-only --with-test' },
+  { name: 'Gleam', files: ['manifest.toml', 'gleam.toml'], lock: 'manifest.toml', parse: parseGleamManifest, when: (ctx, dir) => ctx.existsAt('to', joinPath(dir, 'gleam.toml')), run: 'gleam deps download' },
+  { name: 'Elm', files: ['elm.json'], run: 'elm make --output=/dev/null', manual: true, hint: 'or just rebuild: elm fetches new packages on the next build' },
+  { name: 'Rebar3', files: ['rebar.config', 'rebar.lock'], run: 'rebar3 get-deps' },
+  // Systems languages
+  { name: 'Zig', files: ['build.zig.zon'], run: 'zig build --fetch' },
+  { name: 'vcpkg', files: ['vcpkg.json', 'vcpkg-configuration.json'], run: 'vcpkg install' },
+  { name: 'Conan', files: ['conanfile.txt', 'conanfile.py', 'conan.lock'], run: 'conan install . --build=missing' },
+  { name: 'CMake', files: ['CMakePresets.json', 'CMakeUserPresets.json'], run: 'cmake --preset default', manual: true, hint: 'reconfigure with the preset you use' },
+  { name: 'Bazel', files: /^(MODULE\.bazel(\.lock)?|WORKSPACE(\.bazel)?|\.bazelversion)$/, run: 'bazel fetch //...', manual: true, hint: 'or let the next build fetch them' },
+  { name: 'Crystal shards', files: ['shard.lock', 'shard.yml'], lock: 'shard.lock', parse: parseShardLock, run: 'shards install' },
+  { name: 'Nimble', files: /^([\w-]+\.nimble|nimble\.lock)$/, run: 'nimble install -d' },
+  { name: 'Carthage', files: ['Cartfile.resolved', 'Cartfile'], lock: 'Cartfile.resolved', parse: parseCartfileResolved, run: 'carthage bootstrap --use-xcframeworks' },
+  // Scripting languages
+  { name: 'Perl (cpanm)', files: ['cpanfile', 'cpanfile.snapshot'], run: 'cpanm --installdeps .' },
+  { name: 'LuaRocks', files: /\.rockspec$/, run: (file) => `luarocks install --only-deps ${baseOf(file)}`, perFile: true },
+  // Infrastructure
+  { name: 'Helm', files: ['Chart.lock', 'Chart.yaml'], lock: 'Chart.lock', parse: parseNameVersionList, run: 'helm dependency build' },
+  { name: 'Ansible Galaxy', files: /^requirements\.ya?ml$/, when: (ctx, dir, file) => /^(collections|roles):/m.test(ctx.show('to', file) || ''), perFile: true, run: (file) => `ansible-galaxy install -r ${baseOf(file)}` },
+  { name: 'Nix', files: ['flake.lock', 'flake.nix', 'shell.nix', 'default.nix'], run: (file, ctx) => (ctx.existsAt('to', '.envrc') ? 'direnv reload' : 'nix develop'), manual: true, hint: 'reload your Nix shell so the new packages are on your PATH' },
+  { name: 'Devbox', files: ['devbox.json', 'devbox.lock'], run: 'devbox install' },
 ];
 
 function matchesFiles(eco, base) {
   return eco.files instanceof RegExp ? eco.files.test(base) : eco.files.includes(base);
 }
 
-function applies(eco, ctx, dir) {
+function applies(eco, ctx, dir, file) {
+  if (eco.when && !eco.when(ctx, dir, file)) return false;
   if (eco.lock && eco.files.includes('pyproject.toml')) {
     // Python lock managers share pyproject.toml: only claim folders that use their lockfile.
     return ctx.existsAt('to', joinPath(dir, eco.lock)) || ctx.existsAt('from', joinPath(dir, eco.lock));
@@ -97,7 +139,7 @@ export default {
 
       for (const [key, changes] of groups) {
         const dir = eco.perFile ? dirOf(key) : key;
-        if (!applies(eco, ctx, dir)) continue;
+        if (!applies(eco, ctx, dir, changes[0].path)) continue;
         changes.forEach((c) => claimed.add(c.path));
 
         let items = [];

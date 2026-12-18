@@ -1,5 +1,5 @@
 name: 'catchup: what changes mean for everyone else'
-description: 'Comments on pull requests with the setup steps teammates need after merging, and posts weekly team digests.'
+description: 'Comments on pull requests with the setup steps teammates need after merging, lists affected monorepo workspaces and posts team digests.'
 author: 'Abhishek Soundalgekar'
 branding:
   icon: 'git-pull-request'
@@ -7,7 +7,7 @@ branding:
 
 inputs:
   mode:
-    description: 'pr: comment on pull requests (default). digest: write a digest of recent history, for scheduled runs.'
+    description: 'pr: comment on pull requests (default). digest: write a digest of recent history, for scheduled runs. affected: list the monorepo workspaces a change touches, for job matrices.'
     required: false
     default: 'pr'
   since:
@@ -45,7 +45,13 @@ outputs:
     value: ${{ steps.report.outputs.steps }}
   report:
     description: 'Path to the markdown report.'
-    value: ${{ steps.report.outputs.report || steps.digest.outputs.report }}
+    value: ${{ steps.report.outputs.report || steps.digest.outputs.report || steps.affected.outputs.report }}
+  workspaces:
+    description: 'affected mode: JSON array of affected workspace names, ready for fromJSON() in a matrix.'
+    value: ${{ steps.affected.outputs.workspaces }}
+  paths:
+    description: 'affected mode: JSON array of the affected workspace folders.'
+    value: ${{ steps.affected.outputs.paths }}
 
 runs:
   using: composite
@@ -73,8 +79,29 @@ runs:
           gh api -X POST "repos/$REPO/issues" -f title="$title" -F body=@"$md" >/dev/null && echo "Opened an issue: $title"
         fi
 
+    - id: affected
+      if: ${{ inputs.mode == 'affected' }}
+      shell: bash
+      env:
+        BASE: ${{ inputs.base || github.event.before }}
+        HEAD: ${{ inputs.head || github.sha }}
+      run: |
+        set -euo pipefail
+        if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          echo "::error::Base commit $BASE is not available. Use actions/checkout with 'fetch-depth: 0'."
+          exit 1
+        fi
+        json="$RUNNER_TEMP/catchup-affected.json"
+        md="$RUNNER_TEMP/catchup-affected.md"
+        node "$GITHUB_ACTION_PATH/bin/catchup.js" affected "$BASE...$HEAD" --json --no-color > "$json"
+        node "$GITHUB_ACTION_PATH/bin/catchup.js" affected "$BASE...$HEAD" --markdown --no-color > "$md"
+        cat "$md" >> "$GITHUB_STEP_SUMMARY"
+        echo "workspaces=$(node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));console.log(JSON.stringify(r.affected.map(a=>a.name)))" "$json")" >> "$GITHUB_OUTPUT"
+        echo "paths=$(node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));console.log(JSON.stringify(r.affected.map(a=>a.dir)))" "$json")" >> "$GITHUB_OUTPUT"
+        echo "report=$md" >> "$GITHUB_OUTPUT"
+
     - id: report
-      if: ${{ inputs.mode != 'digest' }}
+      if: ${{ inputs.mode == 'pr' || inputs.mode == '' }}
       shell: bash
       env:
         BASE: ${{ inputs.base }}
@@ -98,7 +125,7 @@ runs:
         echo "steps=$count" >> "$GITHUB_OUTPUT"
         echo "report=$md" >> "$GITHUB_OUTPUT"
 
-    - if: ${{ inputs.mode != 'digest' && inputs.comment == 'true' && github.event.pull_request.number }}
+    - if: ${{ (inputs.mode == 'pr' || inputs.mode == '') && inputs.comment == 'true' && github.event.pull_request.number }}
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}

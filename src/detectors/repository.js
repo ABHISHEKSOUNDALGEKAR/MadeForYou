@@ -43,6 +43,15 @@ export default {
       }
     }
 
+    // Code owners: who reviews what changed.
+    for (const c of ctx.changes.filter((x) => /^(\.github\/|docs\/|\.gitlab\/)?CODEOWNERS$/.test(x.path))) {
+      const rules = (t) => new Set((t || '').split('\n').map((l) => l.trim().replace(/\s+/g, ' ')).filter((l) => l && !l.startsWith('#')));
+      const a = rules(ctx.show('from', c.oldPath));
+      const b = rules(ctx.show('to', c.path));
+      const items = [...[...b].filter((r) => !a.has(r)).map((r) => ({ kind: 'add', text: r })), ...[...a].filter((r) => !b.has(r)).map((r) => ({ kind: 'remove', text: r }))];
+      if (items.length) findings.push({ category: 'Repository', title: 'code owners', summary: 'who reviews which paths changed', level: 'info', items, commands: [] });
+    }
+
     // Git hook managers.
     for (const hm of HOOK_MANAGERS) {
       const hits = ctx.changes.filter((c) => hm.test(c.path));

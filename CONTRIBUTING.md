@@ -24,8 +24,13 @@ src/git.js                small wrapper around the git CLI
 src/analyze.js            runs the detectors and builds the report
 src/doctor.js             catchup doctor: checks this machine against the project
 src/digest.js             catchup digest: releases, highlights, people and areas
+src/incoming.js           catchup incoming: preview a pull and spot likely conflicts
+src/workspaces.js         monorepo workspaces, their dependency graph, and catchup affected
+src/init.js               catchup init
+src/completion.js         shell completion scripts
+src/plugins.js            loads project detectors listed in the config
 src/semver.js             small semver range matching for pins and engines
-src/detectors/*.js        one file per area: node, ecosystems, env, runtime, database, ...
+src/detectors/*.js        one file per area: node, ecosystems, env, runtime, database, frameworks, editor, yours, ...
 src/parsers.js            dependency-free parsers for lockfiles and config formats
 src/render.js             terminal, markdown and JSON output
 src/fix.js                runs the suggested steps
@@ -45,7 +50,11 @@ Add a parser to `src/parsers.js` that returns `{ packageName: version }`, and a 
 
 ## Adding a migration framework
 
-Add a line to `MIGRATION_FRAMEWORKS` in `src/detectors/database.js`, above any more general pattern it could be confused with, and a case to the "migration frameworks are recognized" test.
+Add a line to `MIGRATION_FRAMEWORKS` in `src/detectors/database.js`, above any more general pattern it could be confused with, and a case to the "migration frameworks are recognized" test. When the folder layout alone is ambiguous, add a `when: (ctx, path) => …` check (for example, a config file that only that tool uses).
+
+## Adding a workspace tool
+
+Add a reader to `src/workspaces.js` that returns `{ name, dir, tool, rawDeps }` for each workspace, call it from `detectWorkspaces`, and add a case to the "workspaces" test in `test/v2.test.js`.
 
 ## Adding a detector
 

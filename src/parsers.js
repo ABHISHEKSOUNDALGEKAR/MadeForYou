@@ -251,3 +251,122 @@ export function parseJustRecipes(text) {
   }
   return out;
 }
+
+/** Julia Manifest.toml (format v1 and v2): [[deps.Name]] or [[Name]] tables with a version. */
+export function parseJuliaManifest(text) {
+  if (text == null) return null;
+  const out = {};
+  for (const block of text.split(/^\[\[/m).slice(1)) {
+    const head = block.match(/^(?:deps\.)?([^\]]+)\]\]/);
+    const version = block.match(/^version\s*=\s*"([^"]+)"/m);
+    if (head && version) out[head[1].replace(/^"|"$/g, '')] = version[1];
+  }
+  return out;
+}
+
+/** renv.lock (R): { "Packages": { "name": { "Version": "1.0" } } } */
+export function parseRenvLock(text) {
+  const json = safeJson(text);
+  if (!json || !json.Packages) return null;
+  const out = {};
+  for (const [name, info] of Object.entries(json.Packages)) out[name] = (info && info.Version) || '?';
+  return out;
+}
+
+/** conda environment.yml: the dependencies list, including the nested pip list. */
+export function parseCondaEnv(text) {
+  if (text == null) return null;
+  const out = {};
+  let inDeps = false;
+  for (const line of text.split('\n')) {
+    if (/^dependencies:\s*$/.test(line)) {
+      inDeps = true;
+      continue;
+    }
+    if (inDeps && /^\S/.test(line)) inDeps = false;
+    if (!inDeps) continue;
+    const m = line.match(/^\s+-\s+["']?([A-Za-z0-9_.\-/:]+?)(?:\s*(==|=|>=|<=|~=|>|<)\s*([^"'\s#]+))?["']?\s*(#.*)?$/);
+    if (!m || m[1] === 'pip' && !m[3] && /-\s+pip:\s*$/.test(line)) continue;
+    if (/:$/.test(m[1])) continue;
+    const name = m[1].replace(/^[\w-]+::/, '');
+    out[name] = m[3] || '*';
+  }
+  return out;
+}
+
+/** Helm Chart.lock / Chart.yaml dependencies, and similar `- name: x / version: y` YAML lists. */
+export function parseNameVersionList(text) {
+  if (text == null) return null;
+  const out = {};
+  let name = null;
+  for (const line of text.split('\n')) {
+    const n = line.match(/^\s*-?\s*name:\s*["']?([^"'\s#]+)/);
+    if (n) {
+      name = n[1];
+      out[name] = out[name] || '?';
+      continue;
+    }
+    const v = line.match(/^\s+version:\s*["']?([^"'\s#]+)/);
+    if (v && name) out[name] = v[1];
+  }
+  return out;
+}
+
+/** shard.lock (Crystal) */
+export function parseShardLock(text) {
+  if (text == null) return null;
+  const out = {};
+  let current = null;
+  for (const line of text.split('\n')) {
+    const pkg = line.match(/^ {2}([\w.-]+):\s*$/);
+    if (pkg) {
+      current = pkg[1];
+      continue;
+    }
+    const ver = line.match(/^ {4}version:\s*"?([^"\s]+)"?/);
+    if (ver && current) out[current] = ver[1];
+  }
+  return out;
+}
+
+/** Cartfile.resolved (Carthage): github "owner/repo" "1.2.3" */
+export function parseCartfileResolved(text) {
+  if (text == null) return null;
+  const out = {};
+  for (const m of text.matchAll(/^(?:github|git|binary)\s+"([^"]+)"\s+"([^"]+)"/gm)) out[m[1].replace(/^.*\//, '').replace(/\.git$/, '')] = m[2];
+  return out;
+}
+
+/** gleam manifest.toml: packages = [ { name = "x", version = "1.0", ... } ] */
+export function parseGleamManifest(text) {
+  if (text == null) return null;
+  const out = {};
+  for (const m of text.matchAll(/\{\s*name\s*=\s*"([^"]+)",\s*version\s*=\s*"([^"]+)"/g)) out[m[1]] = m[2];
+  return out;
+}
+
+/** JSON with comments and trailing commas (VS Code settings, tsconfig, devcontainer.json). */
+export function parseJsonc(text) {
+  if (text == null) return null;
+  let out = '';
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      out += c;
+      if (c === '\\') out += text[++i] || '';
+      else if (c === '"') inString = false;
+    } else if (c === '"') {
+      inString = true;
+      out += c;
+    } else if (c === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') i++;
+      out += '\n';
+    } else if (c === '/' && text[i + 1] === '*') {
+      i = text.indexOf('*/', i + 2);
+      if (i === -1) break;
+      i++;
+    } else out += c;
+  }
+  return safeJson(out.replace(/,(\s*[}\]])/g, '$1'));
+}

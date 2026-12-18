@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { parseDotenv, parseToolVersions, parseMiseToml, parseGoDirective, parseComposeServices } from './parsers.js';
+import { parseDotenv, parseToolVersions, parseMiseToml, parseGoDirective, parseComposeServices, parseJsonc } from './parsers.js';
 import { TEMPLATE_RE, localEnvFor, appendToEnv } from './detectors/env.js';
 import { satisfies } from './semver.js';
 import { baseOf, dirOf, joinPath, safeJson, parseVersion, plural, relativeTime } from './util.js';
@@ -14,7 +14,7 @@ import { baseOf, dirOf, joinPath, safeJson, parseVersion, plural, relativeTime }
  * status is 'ok', 'fail' (it won't work), 'warn' (it might not work) or 'info'.
  */
 
-export const DOCTOR_ORDER = ['Runtime', 'Tools', 'Dependencies', 'Environment', 'Repository', 'Services', 'Project rules'];
+export const DOCTOR_ORDER = ['Runtime', 'Tools', 'Dependencies', 'Environment', 'Repository', 'Services', 'Editor', 'Project rules'];
 
 const SKIP_DIRS = /(^|\/)(node_modules|vendor|\.venv|venv|dist|build|target|Pods|\.git)\//;
 const IS_WINDOWS = process.platform === 'win32';
@@ -358,6 +358,32 @@ const TOOLS = [
   { bin: 'nix', when: (ctx) => ctx.has('flake.nix') || ctx.has('shell.nix'), hint: 'https://nixos.org/download/' },
   { bin: 'devbox', when: (ctx) => ctx.has('devbox.json'), args: ['version'], hint: 'https://www.jetify.com/devbox/docs/installing_devbox/' },
   { bin: 'pre-commit', when: (ctx) => ctx.has('.pre-commit-config.yaml') || ctx.has('.pre-commit-config.yml'), hint: 'pipx install pre-commit' },
+  { bin: 'conda', when: (ctx) => (ctx.has('environment.yml') || ctx.has('environment.yaml')) && !ctx.found('mamba') && !ctx.found('micromamba'), hint: 'https://docs.conda.io/projects/miniconda/' },
+  { bin: 'pixi', when: (ctx) => ctx.has('pixi.toml') || ctx.has('pixi.lock'), hint: 'https://pixi.sh' },
+  { bin: 'Rscript', name: 'R', when: (ctx) => ctx.has('renv.lock') || ctx.has('DESCRIPTION') && /^Package:/m.test(ctx.read('DESCRIPTION') || ''), hint: 'https://cran.r-project.org' },
+  { bin: 'julia', name: 'Julia', when: (ctx) => ctx.has('Manifest.toml') || ctx.has('JuliaProject.toml') || /^uuid\s*=/m.test(ctx.read('Project.toml') || ''), hint: 'https://julialang.org/downloads/ (juliaup)' },
+  { bin: 'sbt', when: (ctx) => ctx.has('build.sbt'), args: ['--script-version'], hint: 'https://www.scala-sbt.org/download/' },
+  { bin: 'clojure', name: 'Clojure CLI', when: (ctx) => ctx.has('deps.edn'), hint: 'https://clojure.org/guides/install_clojure' },
+  { bin: 'lein', name: 'Leiningen', when: (ctx) => ctx.has('project.clj'), hint: 'https://leiningen.org' },
+  { bin: 'stack', name: 'Stack', when: (ctx) => ctx.has('stack.yaml'), hint: 'https://docs.haskellstack.org (or ghcup)' },
+  { bin: 'cabal', name: 'Cabal', when: (ctx) => !ctx.has('stack.yaml') && (ctx.has('cabal.project') || ctx.find(/\.cabal$/, 0).length > 0), hint: 'https://www.haskell.org/ghcup/' },
+  { bin: 'opam', when: (ctx) => ctx.find(/\.opam$|^dune-project$/, 0).length > 0, hint: 'https://opam.ocaml.org/doc/Install.html' },
+  { bin: 'gleam', name: 'Gleam', when: (ctx) => ctx.has('gleam.toml'), hint: 'https://gleam.run/getting-started/installing/' },
+  { bin: 'rebar3', when: (ctx) => ctx.has('rebar.config'), args: ['version'], hint: 'https://rebar3.org' },
+  { bin: 'zig', name: 'Zig', when: (ctx) => ctx.has('build.zig'), args: ['version'], hint: 'https://ziglang.org/download/' },
+  { bin: 'cmake', name: 'CMake', when: (ctx) => ctx.has('CMakeLists.txt'), hint: 'https://cmake.org/download/' },
+  { bin: 'conan', name: 'Conan', when: (ctx) => ctx.has('conanfile.txt') || ctx.has('conanfile.py'), hint: 'pipx install conan' },
+  { bin: 'vcpkg', when: (ctx) => ctx.has('vcpkg.json'), args: ['version'], hint: 'https://vcpkg.io/en/getting-started' },
+  { bin: 'bazel', name: 'Bazel', when: (ctx) => ctx.has('MODULE.bazel') || ctx.has('WORKSPACE') || ctx.has('WORKSPACE.bazel'), hint: 'install bazelisk: https://github.com/bazelbuild/bazelisk' },
+  { bin: 'shards', name: 'Crystal shards', when: (ctx) => ctx.has('shard.yml'), hint: 'https://crystal-lang.org/install/' },
+  { bin: 'nimble', name: 'Nimble', when: (ctx) => ctx.find(/\.nimble$/, 0).length > 0, hint: 'https://nim-lang.org/install.html' },
+  { bin: 'carthage', name: 'Carthage', when: (ctx) => ctx.has('Cartfile'), args: ['version'], hint: 'brew install carthage' },
+  { bin: 'cpanm', when: (ctx) => ctx.has('cpanfile'), hint: 'https://metacpan.org/pod/App::cpanminus' },
+  { bin: 'luarocks', name: 'LuaRocks', when: (ctx) => ctx.find(/\.rockspec$/, 0).length > 0, hint: 'https://luarocks.org' },
+  { bin: 'helm', name: 'Helm', when: (ctx) => ctx.find((b) => b === 'Chart.yaml', 3).length > 0, args: ['version', '--short'], hint: 'https://helm.sh/docs/intro/install/' },
+  { bin: 'tofu', name: 'OpenTofu', when: (ctx) => ctx.find(/\.tofu$/, 2).length > 0, args: ['version'], hint: 'https://opentofu.org/docs/intro/install/' },
+  { bin: 'ansible-galaxy', name: 'Ansible', when: (ctx) => ctx.find((b) => b === 'ansible.cfg', 1).length > 0, hint: 'pipx install ansible' },
+  { bin: 'supabase', name: 'Supabase CLI', when: (ctx) => ctx.has('supabase/config.toml'), hint: 'https://supabase.com/docs/guides/cli' },
 ];
 
 function checkTools(ctx) {
@@ -747,6 +773,60 @@ async function checkServices(ctx) {
 // Project rules: checks a team adds in .catchuprc.json
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Editor and per-machine extras: recommended extensions, direnv, test browsers
+// ---------------------------------------------------------------------------
+
+function playwrightBrowsersDir(env) {
+  if (env.PLAYWRIGHT_BROWSERS_PATH && env.PLAYWRIGHT_BROWSERS_PATH !== '0') return env.PLAYWRIGHT_BROWSERS_PATH;
+  const home = env.HOME || env.USERPROFILE || '';
+  if (process.platform === 'darwin') return path.join(home, 'Library', 'Caches', 'ms-playwright');
+  if (IS_WINDOWS) return path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'ms-playwright');
+  return path.join(env.XDG_CACHE_HOME || path.join(home, '.cache'), 'ms-playwright');
+}
+
+function checkExtras(ctx) {
+  const checks = [];
+
+  // VS Code: are the recommended extensions installed?
+  const rec = parseJsonc(ctx.read('.vscode/extensions.json'));
+  const wanted = rec && Array.isArray(rec.recommendations) ? rec.recommendations.map((x) => String(x).toLowerCase()) : [];
+  if (wanted.length && ctx.found('code')) {
+    const list = ctx.tool('code', ['--list-extensions']);
+    if (list.ok) {
+      const have = new Set(list.out.split('\n').map((l) => l.trim().toLowerCase()).filter(Boolean));
+      const missing = wanted.filter((x) => !have.has(x));
+      if (missing.length) checks.push({ category: 'Editor', title: 'recommended VS Code extensions', status: 'warn', detail: `${missing.length} of ${wanted.length} not installed`, items: missing.map((m) => ({ kind: 'remove', text: m })), commands: [{ run: `code ${missing.map((m) => `--install-extension ${m}`).join(' ')}` }] });
+      else checks.push(ok('Editor', 'recommended VS Code extensions', `all ${wanted.length} installed`));
+    }
+  }
+
+  // direnv: a project .envrc does nothing until it is allowed.
+  if (ctx.has('.envrc') && ctx.found('direnv', ['version'])) {
+    const st = ctx.tool('direnv', ['status']);
+    const m = st.ok && st.out.match(/Found RC allowed (\S+)/);
+    if (m) {
+      const allowed = m[1] === 'true' || m[1] === '0';
+      checks.push(allowed ? ok('Environment', 'direnv (.envrc)', 'allowed') : { category: 'Environment', title: 'direnv (.envrc)', status: 'warn', detail: 'not allowed yet, so it does nothing: read it, then allow it', commands: [{ run: 'direnv allow', manual: true }] });
+    }
+  }
+
+  // Playwright: installed as a dependency, but are its browsers on this machine?
+  const pkg = safeJson(ctx.read('package.json')) || {};
+  const pw = ['@playwright/test', 'playwright'].find((n) => (pkg.devDependencies || {})[n] || (pkg.dependencies || {})[n]);
+  if (pw && ctx.exists(`node_modules/${pw}`)) {
+    const dir = playwrightBrowsersDir(ctx.env);
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir).filter((e) => /^(chromium|firefox|webkit)/.test(e));
+    } catch {
+      entries = [];
+    }
+    checks.push(entries.length ? ok('Dependencies', 'Playwright browsers', `${plural(entries.length, 'browser build')} installed`) : { category: 'Dependencies', title: 'Playwright browsers', status: 'warn', detail: 'not downloaded on this machine, so end-to-end tests cannot run', commands: [{ run: 'npx playwright install' }] });
+  }
+  return checks;
+}
+
 function checkCustom(ctx) {
   const rules = Array.isArray(ctx.config.doctor) ? ctx.config.doctor : [];
   return rules.map((rule, i) => {
@@ -772,6 +852,7 @@ export async function runDoctor(repo, { config = {}, options = {} } = {}) {
     ['environment', () => checkEnv(ctx)],
     ['repository', () => checkRepository(ctx)],
     ['services', () => checkServices(ctx)],
+    ['extras', () => checkExtras(ctx)],
     ['custom', () => checkCustom(ctx)],
   ];
   const checks = [];

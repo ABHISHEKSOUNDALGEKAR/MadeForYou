@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 export const posix = path.posix;
@@ -160,4 +161,21 @@ export function relativeTime(from, to = new Date()) {
 export function displayCommand(cmd) {
   if (!cmd.cwd || cmd.cwd === '.') return cmd.run;
   return `(cd ${cmd.cwd} && ${cmd.run})`;
+}
+
+/** Is an executable with this name on the PATH? (No process is started.) */
+export function onPath(bin, env = process.env) {
+  const exts = process.platform === 'win32' ? (env.PATHEXT || '.EXE;.CMD;.BAT').split(';') : [''];
+  for (const dir of (env.PATH || '').split(path.delimiter)) {
+    if (!dir) continue;
+    for (const ext of exts) {
+      try {
+        const st = fs.statSync(path.join(dir, bin + ext));
+        if (st.isFile()) return true;
+      } catch {
+        // keep looking
+      }
+    }
+  }
+  return false;
 }

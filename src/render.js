@@ -46,6 +46,11 @@ function header(report, c) {
     span,
   ].filter(Boolean);
   lines.push(facts.join(c.dim('  ·  ')));
+  if (stats.workspaces && stats.workspaces.length) {
+    const shown = stats.workspaces.slice(0, 5);
+    lines.push(c.dim(`workspaces changed: ${shown.join(', ')}${stats.workspaces.length > shown.length ? ` +${stats.workspaces.length - shown.length} more` : ''}`));
+  }
+  if (stats.scope) lines.push(c.dim(`focused on ${stats.scope.join(', ')}${stats.hiddenByScope ? ` (${plural(stats.hiddenByScope, 'file')} elsewhere hidden)` : ''}`));
   if (stats.topAreas.length && stats.files > 3) {
     lines.push(c.dim(`most active: ${stats.topAreas.map((a) => `${a.name} (${a.count})`).join(', ')}`));
   }
@@ -111,7 +116,10 @@ const CATEGORY_ICON = {
   Containers: '🐳',
   Repository: '🌿',
   'Project rules': '📏',
+  Frameworks: '🧩',
   'Heads-up': '📣',
+  'Your code': '👀',
+  Editor: '🖊️',
   'Scripts & tasks': '🏃',
   Tooling: '🛠️',
 };
@@ -352,5 +360,43 @@ export function renderDigestMarkdown(digest, report, { all = false, maxItems = 1
   }
   const brief = renderMarkdown(report, { all }).split('\n').slice(3);
   out.push('#### 🧭 What to run after pulling', '', ...brief);
+  return out.join('\n');
+}
+
+// ---------- affected (monorepos) ----------
+
+export function renderAffected(result, { colors = makeColors(false), label = '' } = {}) {
+  const c = colors;
+  const out = ['', ` ${c.inverse(c.bold(' catchup affected '))} ${c.dim(label)}`];
+  if (!result.workspaces.length) {
+    out.push('', ` ${c.gray('○')} No workspaces found here.`, c.dim('   catchup reads npm, yarn, pnpm and bun workspaces, Lerna, Nx, Cargo, go.work, uv, Gradle and Maven.'), '');
+    return out.join('\n');
+  }
+  out.push(c.dim(` ${plural(result.affected.length, 'workspace')} of ${result.workspaces.length} affected`));
+  if (!result.affected.length) {
+    out.push('', ` ${c.green('✔')} No workspace is affected by these changes.`, '');
+    return out.join('\n');
+  }
+  out.push('');
+  const width = Math.min(40, Math.max(...result.affected.map((a) => a.name.length)));
+  for (const a of result.affected) {
+    const mark = a.reason === 'changed' ? c.cyan('●') : a.reason.startsWith('depends') ? c.blue('◐') : c.yellow('○');
+    const files = a.files.length ? c.dim(` (${plural(a.files.length, 'file')})`) : '';
+    out.push(` ${mark} ${c.bold(a.name.padEnd(width))}  ${c.dim(a.dir)}  ${a.reason === 'changed' ? 'changed' : c.dim(a.reason)}${files}`);
+  }
+  if (result.unowned.length) out.push('', c.dim(` ${plural(result.unowned.length, 'other file')} changed outside any workspace`));
+  out.push('', c.dim(' Use it in scripts:  catchup affected --names   or   --paths   or   --json'), '');
+  return out.join('\n');
+}
+
+export function renderAffectedMarkdown(result, { label = '' } = {}) {
+  const out = ['<!-- catchup-affected -->', '### 🧭 Affected workspaces', ''];
+  if (label) out.push(`_${label}_`, '');
+  if (!result.affected.length) {
+    out.push(result.workspaces.length ? '✅ No workspace is affected.' : 'No workspaces found.');
+    return out.join('\n');
+  }
+  out.push('| Workspace | Folder | Why |', '| --- | --- | --- |');
+  for (const a of result.affected) out.push(`| \`${esc(a.name)}\` | \`${esc(a.dir)}\` | ${esc(a.reason)}${a.files.length ? ` (${plural(a.files.length, 'file')})` : ''} |`);
   return out.join('\n');
 }

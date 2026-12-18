@@ -42,12 +42,13 @@ export function buildDemoRepo() {
   };
 
   git(['init', '-q', '-b', 'main']);
+  git(['config', 'user.email', 'you@example.com']);
   const pkg = {
     name: 'acme-shop',
     private: true,
     scripts: { dev: 'next dev', build: 'next build', test: 'vitest' },
     dependencies: { next: '15.1.0', react: '18.3.1', 'react-dom': '18.3.1', moment: '2.30.1', '@prisma/client': '5.22.0' },
-    devDependencies: { prisma: '5.22.0', typescript: '5.6.3' },
+    devDependencies: { prisma: '5.22.0', typescript: '5.6.3', '@playwright/test': '1.48.0' },
   };
   write('package.json', json(pkg));
   write('package-lock.json', json({ name: 'acme-shop', lockfileVersion: 3, packages: {} }));
@@ -59,6 +60,8 @@ export function buildDemoRepo() {
   write('docker-compose.yml', 'services:\n  db:\n    image: postgres:16\n    ports:\n      - "5432:5432"\n');
   write('src/app.ts', 'export const site = process.env.NEXT_PUBLIC_SITE_URL;\n');
   write('Makefile', 'dev:\n\tnpm run dev\n');
+  write('.vscode/extensions.json', json({ recommendations: ['dbaeumer.vscode-eslint'] }));
+  write('src/cart.ts', 'export const total = (items: number[]) => items.reduce((a, b) => a + b, 0);\n');
   commit('You', 'chore: initial shop');
   const start = git(['rev-parse', 'HEAD']).trim();
   write('.env', 'DATABASE_URL=postgres://localhost:5432/shop\nNEXT_PUBLIC_SITE_URL=http://localhost:3000\n');
@@ -67,6 +70,7 @@ export function buildDemoRepo() {
   pkg.dependencies.react = '19.0.0';
   pkg.dependencies['react-dom'] = '19.0.0';
   pkg.dependencies.next = '15.2.1';
+  pkg.devDependencies['@playwright/test'] = '1.49.1';
   write('package.json', json(pkg));
   commit('Priya', 'chore(deps): upgrade to React 19');
 
@@ -79,6 +83,7 @@ export function buildDemoRepo() {
   commit('Marco', 'fix: wrong delivery dates across time zones (moment → date-fns), validate input with zod');
 
   write('.env.example', 'DATABASE_URL=postgres://localhost:5432/shop\nNEXT_PUBLIC_SITE_URL=http://localhost:3000\nSTRIPE_SECRET_KEY=\nREDIS_URL=redis://localhost:6379\n');
+  write('src/cart.ts', 'export const total = (items: number[], tax = 0) => items.reduce((a, b) => a + b, 0) * (1 + tax);\n');
   write('src/payments.ts', 'const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);\nconst webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;\n');
   write('prisma/schema.prisma', 'model User {\n  id    Int    @id @default(autoincrement())\n  email String @unique\n  orders Order[]\n}\n\nmodel Order {\n  id     Int  @id @default(autoincrement())\n  userId Int\n  user   User @relation(fields: [userId], references: [id])\n}\n');
   write('prisma/migrations/20260108093000_add_orders/migration.sql', 'CREATE TABLE "Order" (id SERIAL PRIMARY KEY, "userId" INT REFERENCES "User"(id));\n');
@@ -93,6 +98,7 @@ export function buildDemoRepo() {
   commit('Priya', 'feat(api)!: remove the v1 REST endpoints');
 
   write('Makefile', 'dev:\n\tnpm run dev\n\nseed:\n\tnpm run db:seed\n');
+  write('.vscode/extensions.json', json({ recommendations: ['dbaeumer.vscode-eslint', 'prisma.prisma'] }));
   commit('Aisha', 'feat(db): `make seed` fills a fresh database with demo products');
 
   return { dir, start };

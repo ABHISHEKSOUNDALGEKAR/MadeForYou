@@ -1,0 +1,33 @@
+# Copy to .github/workflows/test-affected.yml
+# Monorepo CI: test only the workspaces a change touches (and everything that depends on them).
+name: test affected
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      workspaces: ${{ steps.catchup.outputs.workspaces }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: catchup
+        uses: ABHISHEKSOUNDALGEKAR/MadeForYou@v2
+        with:
+          mode: affected
+  test:
+    needs: plan
+    if: ${{ needs.plan.outputs.workspaces != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        workspace: ${{ fromJSON(needs.plan.outputs.workspaces) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm --filter "${{ matrix.workspace }}" test
